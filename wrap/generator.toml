@@ -5,6 +5,7 @@ module_name = "LibRCCL"
 export_symbol_prefixes = ["nccl"]
 prologue_file_path = "./prologue.jl"
 epilogue_file_path = "./epilogue.jl"
+output_ignorelist = ["ihipStream_t", "hipStream_t"]
 
 [codegen]
 use_ccall_macro = true 

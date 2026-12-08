@@ -1,64 +1,37 @@
-using Clang.Generators, JuliaFormatter, Clang
+using Clang.Generators
+import Clang.LibClang as LC
+using JuliaFormatter
 
+include_dir = abspath(get(ENV, "ROCM_PATH", "/opt/rocm"), "include")
 cd(@__DIR__)
-pushfirst!(LOAD_PATH, joinpath(@__DIR__, "..", "src"))
-using RCCLLoader: RCCL_HANDLE
-
-
-# Headers to wrap
-#header_dir = "/opt/rocm/include/"
-header_dir = "/opt/rocm/include/rccl"
-
-#=function discover_header_dirs(root::String)=#
-#=    dirs = String[]=#
-#=    for entry in readdir(root; join=true)=#
-#=        isdir(entry) || continue=#
-#=        any(endswith.(readdir(entry), ".h")) && push!(dirs, entry)=#
-#=    end=#
-#=    return dirs=#
-#=end=#
-#==#
-#=header_dirs = discover_header_dirs(header_dir)=#
-#=println(header_dirs)=#
+header = joinpath(include_dir, "rccl", "rccl.h")
+isfile(header) || error("Missing $header. Set ROCM_PATH to a ROCm installation with development headers.")
 
 args = get_default_args()
-#=for d in header_dirs=#
-#=    push!(args, "-I$d")=#
-#=end=#
-push!(args, "-I$header_dir")
-push!(args, "-D__HIP_PLATFORM_AMD__")
-#headers = joinpath(header_dir, "rccl", "rccl.h")
-headers = joinpath(header_dir, "rccl.h")
-#output_file = joinpath(@__DIR__, "..", "src", "librccl.jl")
-options = load_options(joinpath(@__DIR__, "generator.toml"))
+push!(args, "-isystem$include_dir", "-D__HIP_PLATFORM_AMD__")
+options = load_options("generator.toml")
+ctx = create_context([header], args, options)
+# Clang can recover from a missing include by substituting int for unknown C types.
+tu = only(ctx.trans_units)
+for i in 1:LC.clang_getNumDiagnostics(tu)
+    diagnostic = LC.clang_getDiagnostic(tu, i - 1)
+    severity = LC.clang_getDiagnosticSeverity(diagnostic)
+    LC.clang_disposeDiagnostic(diagnostic)
+    severity in (LC.CXDiagnostic_Error, LC.CXDiagnostic_Fatal) &&
+        error("Clang could not parse $header. See the diagnostics above.")
+end
+build!(ctx, BUILDSTAGE_NO_PRINTING)
 
-
-function rewriter!(ctx, options)
-    for node in get_nodes(ctx.dag)
-        if Generators.is_function(node) && !Generators.is_variadic_function(node)
-            expr = node.exprs[1]
-            call_expr = expr.args[2].args[1].args[3]    # assumes `@ccall`
-
-            # rewrite pointer argument types
-            arg_exprs = call_expr.args[1].args[2:end]
-            #=for expr in arg_exprs=#
-            #=    if expr.args[1] == :stream=#
-            #=        expr.args[2] = :(HIP.stream)=#
-            #=    end=#
-            #=end=#
-
-            rettyp = call_expr.args[2]
-            if rettyp isa Symbol && String(rettyp) == "ncclResult_t"
-                call_expr = Expr(:macrocall, Symbol("@check"), nothing, expr)
-            end
-        end
+# Check RCCL status returns while preserving pointer and string returns.
+for node in get_nodes(ctx.dag)
+    Generators.is_function(node) || continue
+    body = node.exprs[1].args[2]
+    ccall_expr = only(body.args)
+    signature = ccall_expr.args[end]
+    if signature.args[end] == :ncclResult_t
+        body.args[1] = Expr(:macrocall, Symbol("@check"), nothing, ccall_expr)
     end
 end
 
-using AMDGPU
-ctx = create_context(headers, args, options)
-build!(ctx, BUILDSTAGE_NO_PRINTING)
-rewriter!(ctx, options)
 build!(ctx, BUILDSTAGE_PRINTING_ONLY)
-
 format_file(options["general"]["output_file_path"], YASStyle())

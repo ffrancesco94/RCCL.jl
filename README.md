@@ -35,6 +35,18 @@ RCCL.jl differs from NCCL.jl in a few implementation details due to differences 
 
 The package includes the same testing suite as NCCL.jl
 
+## Regenerating the bindings
+
+The checked-in bindings use the RCCL and HIP development headers from ROCm 6.4.0.
+From the repository root, run
+
+```sh
+julia --project=wrap -e 'using Pkg; Pkg.instantiate()'
+ROCM_PATH=/opt/rocm julia --project=wrap wrap/wrap.jl
+```
+
+Set `ROCM_PATH` to the directory containing `include/rccl/rccl.h` and `include/hip`.
+
 ## Requirements
 
 - Julia 1.6+
