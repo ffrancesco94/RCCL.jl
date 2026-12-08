@@ -27,7 +27,7 @@ For complete documentation, see:
 
 RCCL.jl differs from NCCL.jl in a few implementation details due to differences between AMDGPU.jl and CUDA.jl:
 
-1. **Stream Handling**: AMDGPU.jl uses `HIPStream` objects which contain handles to `hipStream_t`, while CUDA.jl exports `CUstream` as an alias to `cuStream_t`. RCCL.jl passes `Ptr{Cvoid}` to RCCL functions.
+1. **Stream handling.** RCCL.jl accepts AMDGPU’s `HIPStream` objects. Julia keeps the stream alive during each RCCL call and uses AMDGPU’s conversion to pass the native `hipStream_t` handle.
 
 2. **Device Management**: The device handling follows AMDGPU.jl conventions where device IDs are 1-based.
 

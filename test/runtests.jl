@@ -25,6 +25,18 @@ using RCCL
     @test RCCL.device(comm) == HIPDevice(1)
 end
 
+@testset "In-place collectives with a HIPStream" begin
+    AMDGPU.device!(first(AMDGPU.devices())) do
+        comm = Communicator(1, 0)
+        stream = AMDGPU.stream()
+        buf = ROCArray(Int32[1, 2])
+        @test RCCL.Allreduce!(buf, +, comm; stream) === buf
+        @test RCCL.Broadcast!(buf, comm; stream) === buf
+        @test RCCL.Reduce!(buf, +, comm; stream) === buf
+        @test collect(buf) == Int32[1, 2]
+    end
+end
+
 @testset "Allreduce!" begin
     devs  = AMDGPU.devices()
     comms = RCCL.Communicators(devs)

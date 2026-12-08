@@ -2,12 +2,11 @@ module LibRCCL
 
 using CEnum: CEnum, @cenum
 
+using AMDGPU.HIP: hipStream_t
 using ..RCCLLoader: librccl
 
 const NULL = C_NULL
 const INT_MIN = typemin(Cint)
-# RCCL accepts the opaque HIP stream handle supplied by AMDGPU.
-const hipStream_t = Ptr{Cvoid}
 
 macro check(call)
     quote
