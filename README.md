@@ -27,13 +27,25 @@ For complete documentation, see:
 
 RCCL.jl differs from NCCL.jl in a few implementation details due to differences between AMDGPU.jl and CUDA.jl:
 
-1. **Stream Handling**: AMDGPU.jl uses `HIPStream` objects which contain handles to `hipStream_t`, while CUDA.jl exports `CUstream` as an alias to `cuStream_t`. RCCL.jl passes `Ptr{Cvoid}` to RCCL functions.
+1. **Stream handling.** RCCL.jl accepts AMDGPU’s `HIPStream` objects. Julia keeps the stream alive during each RCCL call and uses AMDGPU’s conversion to pass the native `hipStream_t` handle.
 
 2. **Device Management**: The device handling follows AMDGPU.jl conventions where device IDs are 1-based.
 
 ## Testing
 
 The package includes the same testing suite as NCCL.jl
+
+## Regenerating the bindings
+
+The checked-in bindings use the RCCL and HIP development headers from ROCm 6.4.0.
+From the repository root, run
+
+```sh
+julia --project=wrap -e 'using Pkg; Pkg.instantiate()'
+ROCM_PATH=/opt/rocm julia --project=wrap wrap/wrap.jl
+```
+
+Set `ROCM_PATH` to the directory containing `include/rccl/rccl.h` and `include/hip`.
 
 ## Requirements
 
